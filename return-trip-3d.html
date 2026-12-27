@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Return Trip Matching 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#e85d17;--brand-l:#fdeee5;--ink:#1c2733;--ink2:#4b5a6b;--mute:#6b7989;--line:#dfe5ea;--bg:#f3f6f8;--good:#0f8a5f;--good-l:#e3f4ec;--bad:#c2362b}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;overflow:hidden;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;color:var(--ink);background:#d5e3ea;line-height:1.55;font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #2f7fd1;outline-offset:2px}
+#stage{position:absolute;inset:0}
+#stage canvas{display:block}
+#labels{position:absolute!important;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#labels.pick{cursor:pointer}
+.pl{font-size:12.5px;font-weight:500;color:#34434f;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.pl.key{font-size:14px;font-weight:700;color:var(--ink)}
+.badge{color:#fff;font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.pin{background:#fff;color:var(--good);font-weight:700;font-size:13px;padding:1px 9px;border-radius:8px;box-shadow:0 2px 8px rgba(28,39,51,.25);white-space:nowrap}
+.pin.on{background:var(--good);color:#fff}
+
+/* phone */
+.phone{position:absolute;left:28px;top:50%;transform:translateY(-50%);width:356px;height:min(740px,calc(100vh - 40px));background:#151b21;border-radius:44px;padding:10px;box-shadow:0 30px 60px -20px rgba(28,39,51,.55);z-index:5}
+.screen{height:100%;border-radius:35px;background:var(--bg);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.head{padding:14px 20px 12px;background:#fff;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 10px;flex:none}
+.head b{font-size:15px}
+.head .r{text-align:right;font-variant-numeric:tabular-nums}
+.sub{font-size:12.5px;color:var(--mute)}
+#body{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none}
+#body::-webkit-scrollbar{display:none}
+.card{background:#fff;border-radius:14px;padding:14px;flex:none}
+.card h2{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;font-weight:600;padding:1px 9px;border-radius:99px;background:var(--brand-l);color:#a63d08;white-space:nowrap}
+.tag.g{background:var(--good-l);color:#0a6a48}
+.route{display:grid;grid-template-columns:10px 1fr;gap:4px 10px;align-items:baseline}
+.route i{width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.route i.o{background:var(--brand)}.route i.g{background:var(--good)}
+.prog{height:6px;border-radius:9px;background:var(--line);margin:12px 0 6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--brand)}
+.btn{width:100%;border:0;border-radius:12px;padding:12px;font-weight:600;background:#c2470b;color:#fff;min-height:44px}
+.btn:hover{background:#a63d08}.btn.g{background:var(--good)}.btn.g:hover{background:#0a6a48}
+.btn.w{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #c6d0d8}.btn.w:hover{background:var(--bg)}
+.btn+.btn{margin-top:8px}
+.tog{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.sw{width:52px;height:30px;border-radius:99px;border:0;background:#aab6c0;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .2s}
+.sw[aria-checked=true]{background:var(--good)}.sw[aria-checked=true]::after{transform:translateX(22px)}
+.chips{display:flex;gap:6px;margin-top:6px}
+.chip{flex:1;border:1px solid #c6d0d8;background:#fff;border-radius:10px;padding:8px 4px;min-height:40px}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.lbl{display:flex;justify-content:space-between;margin-top:14px}
+input[type=range]{width:100%;accent-color:var(--brand);height:24px;margin:0}
+#results{display:flex;flex-direction:column;gap:8px;flex:none}
+#results:empty{display:none}
+.job{border:2px solid transparent;background:#fff;border-radius:14px;padding:12px;text-align:left;width:100%}
+.job.on,.job:hover{border-color:var(--good)}
+.job .t{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:700;margin-bottom:4px}
+.job .m{display:flex;justify-content:space-between;margin-top:6px}
+.save{color:#0a6a48;font-weight:600}
+.shade{position:absolute;inset:0;background:rgba(28,39,51,.4);opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:20px 18px;transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s;z-index:3;max-height:92%;overflow-y:auto}
+.open .shade{opacity:1;pointer-events:auto}.open .sheet{transform:none;visibility:visible}
+.sheet h2{margin:0;font-size:18px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:14px 0;padding:12px 0;border-block:1px solid var(--line);font-variant-numeric:tabular-nums}
+.kv b{text-align:right}
+.toast{position:absolute;left:12px;right:12px;top:10px;background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;z-index:4;transform:translateY(-160%);transition:transform .3s}
+.toast.show{transform:none}
+
+/* scene controls */
+.guide{position:absolute;top:24px;left:416px;right:24px;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;pointer-events:none;z-index:4}
+.guide>*{pointer-events:auto}
+#hint{background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;max-width:400px;font-size:15px;font-weight:500}
+#hint small{display:block;color:#b9c6d1;font-size:12.5px;font-weight:400}
+.cams{display:flex;background:#fff;border-radius:12px;padding:4px;box-shadow:0 4px 16px rgba(28,39,51,.14);flex:none}
+.cams button{border:0;background:none;border-radius:9px;padding:8px 12px;white-space:nowrap;min-height:38px}
+.cams button:hover{background:var(--bg)}
+.cams button[aria-pressed=true]{background:var(--ink);color:#fff}
+.hud{position:absolute;right:24px;bottom:24px;left:416px;display:flex;justify-content:flex-end;z-index:4;pointer-events:none}
+.hud>div{pointer-events:auto;background:#fff;border-radius:18px;padding:16px 20px;box-shadow:0 8px 28px rgba(28,39,51,.16);width:min(560px,100%)}
+.nums{display:flex;justify-content:space-between;gap:16px}
+.nums b{display:block;font-size:22px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;gap:2px;height:12px;margin:12px 0 8px}
+.bar i{border-radius:4px;transition:flex-grow .4s;flex-basis:0;min-width:0}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#sum{margin:0 0 12px;font-size:17px;font-weight:600}
+#sum:empty{display:none}
+#no3d{position:absolute;left:416px;right:24px;top:45%;text-align:center;font-size:16px}
+[hidden]{display:none!important}
+@media(max-width:1100px){.guide{flex-direction:column}}
+@media(max-width:820px){
+  #stage{bottom:auto;height:42vh}
+  .phone{left:0;right:0;top:42vh;bottom:0;width:auto;height:auto;transform:none;border-radius:0;padding:0;box-shadow:none;background:none}
+  .pl:not(.key){visibility:hidden}.pl.key{font-size:12px}.badge{font-size:11px;padding:1px 7px}
+  .screen{border-radius:18px 18px 0 0}
+  .guide{left:10px;right:10px;top:10px;gap:6px}
+  #hint{font-size:13px;padding:6px 12px}#hint small{display:none}
+  .cams button{padding:4px 9px;min-height:34px;font-size:12.5px}
+  .hud{left:10px;right:10px;bottom:calc(58vh + 8px)}
+  .hud>div{padding:8px 14px}.hud .bar,.hud .leg{display:none}.nums b{font-size:15px}.nums .sub{font-size:11px}
+  #sum{font-size:13px;margin-bottom:4px}
+  #no3d{left:20px;right:20px;top:18vh}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="stage" aria-label="แผนที่เมืองจำลอง 3 มิติ"></div>
+<div id="no3d" hidden>โหลดฉาก 3D ไม่ได้ กรุณาต่ออินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่</div>
+
+<div class="guide">
+  <div id="hint" aria-live="polite"></div>
+  <div class="cams" role="group" aria-label="มุมกล้อง">
+    <button data-cam="over" aria-pressed="true">ภาพรวม</button><button data-cam="top" aria-pressed="false">มุมบน</button><button data-cam="follow" aria-pressed="false">ตามรถ</button><button id="speed" aria-label="ความเร็วการจำลอง">เร็ว 1×</button><button data-act="reset">เริ่มใหม่</button>
+  </div>
+</div>
+
+<main class="phone"><div class="screen" id="screen">
+  <div class="toast" id="toast" role="status"></div>
+  <div class="head"><b>สมชาย</b><b class="r" id="clock"></b><span class="sub" id="status"></span><span class="sub r" id="earn"></span></div>
+  <div id="body"></div>
+  <div class="shade" data-act="close"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-label="รายละเอียดงานขากลับ"></div>
+</div></main>
+
+<div class="hud"><div>
+  <p id="sum"></p>
+  <div class="nums">
+    <div><span class="sub">วิ่งรถเปล่า</span><b id="nEmpty" style="color:var(--bad)"></b></div>
+    <div><span class="sub">รายได้รอบนี้</span><b id="nInc" style="color:var(--good)"></b></div>
+    <div><span class="sub">ระยะทางที่มีสินค้า</span><b id="nUse"></b></div>
+  </div>
+  <div class="bar"><i id="b1" style="background:var(--brand)"></i><i id="b2" style="background:var(--good)"></i><i id="b3" style="background:#8d9aa6"></i></div>
+  <div class="leg"><span><i style="background:var(--brand)"></i>งานแรก</span><span><i style="background:var(--good)"></i>งานขากลับ</span><span><i style="background:#8d9aa6"></i>รถเปล่า</span><span>ข้อมูลจำลองทั้งหมด</span></div>
+</div></div>
+
+<script>
+/* ---------- ข้อมูลจำลอง (พิกัดเป็นกิโลเมตร) ---------- */
+const PLACES={bangna:["บางนา",30,24],rangsit:["รังสิต",19,3.5],ladprao:["ลาดพร้าว",20,12],silom:["สีลม",14,22],bangkapi:["บางกะปิ",27,14],donmueang:["ดอนเมือง",16,6.5],chatuchak:["จตุจักร",16.5,13],rama9:["พระราม 9",23.5,17],sukhumvit:["สุขุมวิท",23,21],onnut:["อ่อนนุช",27,21],bangyai:["บางใหญ่",3,11],samutprakan:["สมุทรปราการ",31,29.5],minburi:["มีนบุรี",37,12],pathum:["ปทุมธานี",10,2],thonburi:["ธนบุรี",9,22],laksi:["หลักสี่",18,8.5]};
+const CUR={from:"bangna",to:"rangsit",fee:480,cargo:"เครื่องใช้ไฟฟ้า 12 กล่อง"};
+const JOBS=[
+ [1,"donmueang","rama9",420,"16:00","เฟอร์นิเจอร์สำนักงาน","350 กก."],
+ [2,"laksi","onnut",460,"15:45","พัสดุร้านออนไลน์ 20 กล่อง","280 กก."],
+ [3,"chatuchak","bangna",390,"16:30","ต้นไม้และกระถาง","200 กก."],
+ [4,"bangyai","silom",450,"16:15","อุปกรณ์จัดงาน","400 กก."],
+ [5,"minburi","samutprakan",480,"17:00","วัสดุก่อสร้าง","600 กก."],
+ [6,"rangsit","bangkapi",360,"15:30","ผักผลไม้สด","300 กก."],
+ [7,"ladprao","sukhumvit",290,"16:45","เครื่องดื่ม 30 ลัง","450 กก."],
+ [8,"donmueang","samutprakan",620,"16:20","ชิ้นส่วนเครื่องจักร","500 กก."],
+ [9,"pathum","thonburi",540,"16:00","เสื้อผ้า 40 กล่อง","250 กก."],
+ [10,"laksi","chatuchak",220,"15:40","เอกสารและอุปกรณ์","80 กก."]
+].map(([id,p,d,fee,time,cargo,w])=>({id,p,d,fee,time,cargo,w}));
+const HOMES=["bangna","ladprao","silom"], FUEL=3.5, ROAD=1.3, MAXD=20, START=845, ARRIVE=905, P0=.35;
+
+const $=s=>document.querySelector(s), nm=k=>PLACES[k][0], xy=k=>[PLACES[k][1],PLACES[k][2]];
+const r1=n=>Math.round(n*10)/10;
+const dist=(a,b)=>{const[A,B]=[xy(a),xy(b)];return r1(Math.hypot(A[0]-B[0],A[1]-B[1])*ROAD)};
+const baht=n=>"฿"+Math.round(n).toLocaleString("en-US"), km=n=>r1(n)+" กม.";
+const hm=t=>{t=Math.floor(t);return String(t/60|0).padStart(2,"0")+":"+String(t%60).padStart(2,"0")};
+const mins=t=>{const[h,m]=t.split(":").map(Number);return h*60+m};
+const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+
+let S,raf=0,speed=1,run=0,toastT;
+function init(){
+  cancelAnimationFrame(raf);run++;
+  S={stage:"delivering",prog:P0,mode:false,home:"bangna",detour:6,minFee:0,state:"idle",results:[],hover:null,sel:null,job:null,time:START,earned:1240,truck:null};
+  $("#screen").classList.remove("open");$("#toast").classList.remove("show");
+  render();cam("over");drive();
+}
+/* ---------- จับคู่งาน ---------- */
+function evaluate(j){
+  const base=dist(CUR.to,S.home),toP=dist(CUR.to,j.p),load=dist(j.p,j.d),back=dist(j.d,S.home);
+  const detour=r1(Math.max(0,toP+load+back-base)),empty=r1(toP+back);
+  return{...j,base,toP,load,back,detour,empty,saved:r1(base-empty),net:j.fee-detour*FUEL,eta:ARRIVE+toP*2};
+}
+function match(){
+  const all=JOBS.map(evaluate).filter(j=>j.saved>0&&j.eta<=mins(j.time)&&j.fee>=S.minFee);
+  S.results=all.filter(j=>j.detour<=S.detour).sort((a,b)=>b.net-a.net);
+  S.next=all.filter(j=>j.detour>S.detour&&j.detour<=MAXD).sort((a,b)=>a.detour-b.detour)[0];
+}
+const shown=()=>S.job||S.sel||S.results.find(j=>j.id===S.hover)||null;
+
+/* ---------- หน้าจอ ---------- */
+const STATUS={delivering:"กำลังส่งงานแรก",arrived:"ส่งงานแรกเสร็จแล้ว",toPickup:"กำลังไปรับงานขากลับ",toDrop:"กำลังส่งงานขากลับ",toHome:"กำลังกลับ",done:"จบรอบแล้ว"};
+function render(){renderPhone();renderResults();renderHud();sync();}
+function tick(){$("#clock").textContent=hm(S.time)+" น.";const p=$("#pbar");if(p){p.style.width=S.prog*100+"%";$("#ptext").textContent=ptext();}}
+const ptext=()=>S.stage==="arrived"?"ส่งสำเร็จ ได้รับ "+baht(CUR.fee):`อีก ${km(dist(CUR.from,CUR.to)*(1-S.prog))} ถึงประมาณ ${hm(ARRIVE)} น.`;
+const routeHtml=(a,b,c,x="",y="")=>`<div class="route"><i class="${c}"></i><span>${nm(a)} ${x}</span><i></i><span>${nm(b)} ${y}</span></div>`;
+function renderPhone(){
+  $("#status").textContent=STATUS[S.stage];$("#earn").textContent="วันนี้ "+baht(S.earned);
+  let h="";const j=S.job,st=S.stage,home=nm(S.home);
+  if(st==="arrived")h+=j?`<div class="card"><h2>งานถัดไปรออยู่แล้ว</h2>จุดรับที่${nm(j.p)} ห่างไป ${km(j.toP)}<button class="btn g" style="margin-top:12px" data-act="pickup">ไปรับงานขากลับ</button></div>`
+    :`<div class="card"><h2>ยังไม่มีงานขากลับ</h2>ถ้ากลับ${home}ตอนนี้ ต้องวิ่งรถเปล่า ${km(dist(CUR.to,S.home))}<button class="btn" style="margin-top:12px" data-act="empty">ขับรถเปล่ากลับ${home}</button><button class="btn w" data-act="reset">เริ่มใหม่ แล้วลองหางาน</button></div>`;
+  if(st==="done")h+=`<div class="card"><h2>กลับถึง${home}แล้ว</h2>${j?`รอบนี้ได้งานขากลับเพิ่ม ${baht(j.fee)}`:"รอบนี้ไม่มีรายได้ขากลับ"}<button class="btn" style="margin-top:12px" data-act="reset">ลองอีกครั้ง</button></div>`;
+  if(j)h+=`<div class="card"><h2>งานขากลับ <span class="tag g">${{delivering:"จองแล้ว",arrived:"พร้อมไปรับ",toPickup:"กำลังไปรับ",toDrop:"กำลังส่ง"}[st]||"ส่งสำเร็จ"}</span></h2>${routeHtml(j.p,j.d,"g",`<span class="sub">นัดรับ ${j.time} น.</span>`)}<div class="sub" style="margin-top:8px">${j.cargo} ${j.w}</div><b class="save">${baht(j.fee)}</b>${st==="delivering"?`<button class="btn w" style="margin-top:10px" data-act="cancel">ยกเลิกการจอง</button>`:""}</div>`;
+  if(st==="delivering"||st==="arrived")h+=`<div class="card"><h2>งานปัจจุบัน <span class="tag">${st==="arrived"?"ส่งแล้ว":baht(CUR.fee)}</span></h2>${routeHtml(CUR.from,CUR.to,"o")}<div class="prog"><i id="pbar" style="width:${S.prog*100}%"></i></div><div class="sub" id="ptext">${ptext()}</div>${st==="delivering"?`<button class="btn ${j?"":"w"}" style="margin-top:10px" data-act="finish">ส่งงานแรกเสร็จ</button>`:""}</div>`;
+  if(st==="delivering"&&!j){
+    h+=`<div class="card"><div class="tog"><div><b>หางานขากลับ</b><div class="sub">จองไว้ก่อนส่งงานนี้เสร็จ</div></div><button class="sw" role="switch" aria-checked="${S.mode}" aria-label="หางานขากลับ" data-act="mode"></button></div>`;
+    if(S.mode)h+=`<div style="margin-top:14px">อยากกลับไปที่</div><div class="chips">${HOMES.map(k=>`<button class="chip" aria-pressed="${k===S.home}" data-home="${k}">${nm(k)}</button>`).join("")}</div>
+      <label class="lbl" for="rD"><span>เบี่ยงเส้นทางได้ไม่เกิน</span><b id="vD">${S.detour} กม.</b></label><input id="rD" type="range" min="0" max="${MAXD}" value="${S.detour}">
+      <label class="lbl" for="rF"><span>ค่าขนส่งขั้นต่ำ</span><b id="vF">${feeTxt()}</b></label><input id="rF" type="range" min="0" max="600" step="50" value="${S.minFee}">
+      ${S.state==="found"?"":`<button class="btn" style="margin-top:12px" data-act="search" ${S.state==="busy"?"disabled":""}>${S.state==="busy"?"กำลังค้นหา…":"ค้นหางาน"}</button>`}`;
+    h+=`</div><div id="results"></div>`;
+  }
+  $("#body").innerHTML=h;tick();
+}
+const feeTxt=()=>S.minFee?baht(S.minFee):"ไม่กำหนด";
+function renderResults(){
+  const el=$("#results");if(!el)return;
+  if(S.state!=="found"){el.innerHTML="";return;}
+  el.innerHTML=S.results.length?`<b style="padding:4px 4px 0">พบ ${S.results.length} งาน</b>`+S.results.map((j,i)=>`<button class="job ${S.hover===j.id?"on":""}" data-job="${j.id}"><span class="t">${baht(j.fee)}${i?"":`<span class="tag g">รายได้สุทธิสูงสุด</span>`}</span>${routeHtml(j.p,j.d,"g",`<span class="sub">${j.time} น.</span>`)}<span class="m"><span class="sub">เบี่ยง ${km(j.detour)}</span><span class="save">ลดรถเปล่า ${km(j.saved)}</span></span></button>`).join("")
+  :`<div class="card"><h2>ไม่พบงานที่ตรงเงื่อนไข</h2>${S.next?`งานที่ใกล้ที่สุดต้องเบี่ยง ${km(S.next.detour)}<button class="btn w" style="margin-top:10px" data-act="widen">เพิ่มเป็น ${Math.ceil(S.next.detour)} กม.</button>`:"ลองลดค่าขนส่งขั้นต่ำ หรือเลือกพื้นที่อื่น"}</div>`;
+}
+function renderHud(){
+  const f=dist(CUR.from,CUR.to),j=shown(),base=dist(CUR.to,S.home),e=j?j.empty:base,l=j?j.load:0;
+  $("#nEmpty").textContent=j?`${r1(base)} → ${km(e)}`:km(e);
+  $("#nInc").textContent=baht(CUR.fee+(j?j.fee:0));$("#nUse").textContent=Math.round((f+l)/(f+l+e)*100)+"%";
+  $("#b1").style.flexGrow=f;$("#b2").style.flexGrow=l;$("#b3").style.flexGrow=e;
+  $("#sum").textContent=S.stage!=="done"?"":j?`รายได้เพิ่ม ${baht(j.fee)} และวิ่งรถเปล่าน้อยลง ${km(j.saved)}`:`วิ่งรถเปล่า ${km(base)} เสียค่าน้ำมันราว ${baht(base*FUEL)} โดยไม่มีรายได้`;
+  const H=S.stage==="delivering"?(S.job?["กด “ส่งงานแรกเสร็จ”","มีงานขากลับรออยู่แล้ว"]:!S.mode?["เปิด “หางานขากลับ” ในแอป","คุณคือคนขับที่กำลังส่งของจากบางนาไปรังสิต"]:S.state==="found"?["เลือกงานจากแอป หรือคลิกหมุดบนเมือง","แถบสีฟ้าคือแนวทางกลับที่กำลังค้นหา"]:["ตั้งเงื่อนไข แล้วกดค้นหางาน","แถบสีฟ้าจะกว้างขึ้นตามระยะเบี่ยง"])
+   :{arrived:S.job?["กด “ไปรับงานขากลับ”","ไม่ต้องจอดรองานใหม่"]:["ส่งเสร็จแล้ว แต่ไม่มีงานขากลับ","ลองขับรถเปล่ากลับเพื่อดูผล"],toPickup:["กำลังไปรับสินค้า","ช่วงนี้ยังเป็นรถเปล่า"],toDrop:["มีสินค้าบนรถแล้ว","ระยะทางช่วงนี้สร้างรายได้"],toHome:["กำลังกลับ"+nm(S.home),"ช่วงนี้เป็นรถเปล่า"],done:["จบรอบการทำงาน","กด “ลองอีกครั้ง” เพื่อเปรียบเทียบเงื่อนไขอื่น"]}[S.stage];
+  $("#hint").innerHTML=H[0]+`<small>${H[1]}</small>`;
+}
+function toast(m){$("#toast").textContent=m;$("#toast").classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>$("#toast").classList.remove("show"),2600);}
+
+/* ---------- เชื่อมกับฉาก 3D ---------- */
+function truckPos(){return S.truck||lerp(xy(CUR.from),xy(CUR.to),S.prog)}
+function sync(){
+  if(!window.scene3d)return;
+  const live=S.stage==="delivering"&&S.mode&&!S.job;
+  scene3d.sync({cur:CUR,home:S.home,job:shown(),booked:!!S.job,first:S.stage==="delivering",corridor:live?S.detour:null,pins:live&&S.state==="found"?S.results:[],on:S.sel?S.sel.id:S.hover,loaded:S.stage==="delivering"||S.stage==="toDrop"});
+  scene3d.truck(...truckPos());
+}
+function cam(m){document.querySelectorAll("[data-cam]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.cam===m));window.scene3d&&scene3d.view(m);}
+function hover(id){if(S.sel||S.job||S.hover===id)return;S.hover=id;document.querySelectorAll(".job").forEach(e=>e.classList.toggle("on",+e.dataset.job===id));renderHud();sync();}
+
+/* ---------- การเดินทาง ---------- */
+function drive(){
+  let last=performance.now();
+  const f=n=>{
+    const dt=Math.min(.1,(n-last)/1000);last=n;
+    // รอผู้ใช้ก่อนถึงจุดส่ง จะได้มีเวลาทดลองค้นหางาน
+    if(!S.sel&&S.prog<.92){S.prog=Math.min(.92,S.prog+dt*.008*speed);S.time=START+(S.prog-P0)/(1-P0)*(ARRIVE-START);tick();window.scene3d&&scene3d.truck(...truckPos());}
+    raf=requestAnimationFrame(f);
+  };raf=requestAnimationFrame(f);
+}
+function leg(a,b,t1,done){
+  const A=xy(a),B=xy(b),t0=S.time,ms=Math.max(700,Math.hypot(A[0]-B[0],A[1]-B[1])*330);let k=0,last=performance.now();
+  if(a===b){S.truck=B;S.time=t1;return done();}
+  const f=n=>{k=Math.min(1,k+Math.min(100,n-last)*speed/ms);last=n;S.truck=lerp(A,B,k);S.time=t0+(t1-t0)*k;tick();window.scene3d&&scene3d.truck(...S.truck);
+    if(k<1)raf=requestAnimationFrame(f);else done();};
+  raf=requestAnimationFrame(f);
+}
+function stage(s){S.stage=s;render();$("#body").scrollTop=0;}
+function finish(){
+  cancelAnimationFrame(raf);const a=S.prog,t0=S.time;let k=0,last=performance.now();closeSheet();
+  document.querySelectorAll("#body button,#body input").forEach(b=>b.disabled=true);
+  const f=n=>{k=Math.min(1,k+Math.min(100,n-last)*speed/1800);last=n;S.prog=a+(1-a)*k;S.time=t0+(ARRIVE-t0)*k;tick();window.scene3d&&scene3d.truck(...truckPos());
+    if(k<1)raf=requestAnimationFrame(f);else{S.earned+=CUR.fee;S.hover=null;S.state="idle";S.results=[];stage("arrived");toast("ส่งงานแรกสำเร็จ ได้รับ "+baht(CUR.fee));}};
+  raf=requestAnimationFrame(f);
+}
+function goHome(from){stage("toHome");leg(from,S.home,S.time+dist(from,S.home)*2,()=>{stage("done");cam("over");});}
+function pickup(){
+  const j=S.job;cam("follow");stage("toPickup");
+  leg(CUR.to,j.p,Math.max(S.time+j.toP*2,mins(j.time)),()=>{stage("toDrop");toast("รับสินค้าแล้ว");
+    leg(j.p,j.d,S.time+j.load*2,()=>{S.earned+=j.fee;toast("ส่งงานขากลับสำเร็จ ได้รับ "+baht(j.fee));goHome(j.d);});});
+}
+/* ---------- รายละเอียดงาน ---------- */
+function openJob(id){
+  const j=S.results.find(x=>x.id===id);if(!j||S.stage!=="delivering"||S.job)return;S.sel=j;
+  $("#sheet").innerHTML=`<h2>${nm(j.p)} ไป ${nm(j.d)}</h2><div class="sub">${j.cargo} ${j.w}</div>
+   <div style="margin-top:14px">${routeHtml(j.p,j.d,"g",`<div class="sub">นัดรับ ${j.time} น. คุณจะถึงราว ${hm(j.eta)} น.</div>`,`<div class="sub">ห่างจาก${nm(S.home)} ${km(j.back)}</div>`)}</div>
+   <div class="kv"><span>ค่าขนส่ง</span><b>${baht(j.fee)}</b><span>ค่าน้ำมันที่เพิ่ม (เบี่ยง ${km(j.detour)})</span><b>−${baht(j.detour*FUEL)}</b><span>รายได้สุทธิโดยประมาณ</span><b class="save">${baht(j.net)}</b><span>วิ่งรถเปล่า</span><b>${r1(j.base)} → ${km(j.empty)}</b></div>
+   <button class="btn g" data-act="book">จองงานนี้</button><button class="btn w" data-act="close">กลับไปดูงานอื่น</button>`;
+  $("#screen").classList.add("open");renderHud();sync();
+}
+function closeSheet(){S.sel=null;$("#screen").classList.remove("open");}
+
+/* ---------- เหตุการณ์ ---------- */
+const ACT={
+  mode(){S.mode=!S.mode;S.state="idle";S.results=[];S.hover=null;render();},
+  search(){const t=run;S.state="busy";renderPhone();setTimeout(()=>{if(t!==run||S.state!=="busy")return;S.state="found";match();render();const b=$("#body");b.scrollTo({top:b.scrollTop+$("#results").getBoundingClientRect().top-b.getBoundingClientRect().top-8,behavior:"smooth"});},800);},
+  widen(){S.detour=Math.ceil(S.next.detour);match();render();},
+  book(){if(!S.sel)return;S.job=S.sel;closeSheet();S.hover=null;render();$("#body").scrollTop=0;toast("จองงานขากลับแล้ว");},
+  cancel(){S.job=null;S.state="found";match();render();toast("ยกเลิกการจองแล้ว");},
+  close(){closeSheet();S.hover=null;render();},
+  finish,pickup,empty(){cam("follow");goHome(CUR.to);},reset:init
+};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act],[data-home],[data-job],[data-cam]");if(!b)return;const d=b.dataset;
+  if(d.act)ACT[d.act]();else if(d.cam)cam(d.cam);else if(d.job)openJob(+d.job);
+  else{S.home=d.home;S.hover=null;if(S.state==="found")match();render();}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.sel)ACT.close();});
+document.addEventListener("input",e=>{
+  if(e.target.id==="rD"){S.detour=+e.target.value;$("#vD").textContent=S.detour+" กม.";}
+  else if(e.target.id==="rF"){S.minFee=+e.target.value;$("#vF").textContent=feeTxt();}else return;
+  S.hover=null;if(S.state==="found"){match();renderResults();}renderHud();sync();
+});
+$("#body").addEventListener("pointerover",e=>{const b=e.target.closest(".job");hover(b?+b.dataset.job:null);});
+$("#body").addEventListener("pointerleave",()=>hover(null));
+$("#speed").onclick=()=>{speed=speed===1?3:1;$("#speed").textContent=`เร็ว ${speed}×`;};
+init();
+setTimeout(()=>{if(!window.scene3d)$("#no3d").hidden=false;},8000);
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {CSS2DRenderer,CSS2DObject} from "three/addons/renderers/CSS2DRenderer.js";
+const host=document.getElementById("stage");
+const V=(x,z,y=0)=>new THREE.Vector3(x-20,y,z-15), at=k=>V(PLACES[k][1],PLACES[k][2]);
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;host.append(R.domElement);
+const L=new CSS2DRenderer();L.domElement.id="labels";host.append(L.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color("#d5e3ea");scene.fog=new THREE.Fog("#d5e3ea",70,140);
+const camera=new THREE.PerspectiveCamera(38,1,.1,400);
+const ctl=new OrbitControls(camera,L.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=1.4;ctl.minDistance=9;ctl.maxDistance=95;
+scene.add(new THREE.HemisphereLight("#ffffff","#aebcc4",1.5));
+const sun=new THREE.DirectionalLight("#fff4e4",1.9);sun.position.set(-22,34,14);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;sun.shadow.normalBias=.04;
+Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,far:100});scene.add(sun);
+
+const mats={},mat=(c,o=1)=>mats[c+o]??=new THREE.MeshStandardMaterial({color:c,roughness:.8,transparent:o<1,opacity:o,depthWrite:o===1});
+const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,28);
+function mesh(g,m,s,p,parent=scene,shadow=true){const o=new THREE.Mesh(g,m);o.scale.set(...s);o.position.set(...p);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;}
+function strip(a,b,w,h,y,m,parent=scene){const d=b.clone().sub(a),o=mesh(BOX,m,[d.length(),h,w],[(a.x+b.x)/2,y,(a.z+b.z)/2],parent,false);o.rotation.y=-Math.atan2(d.z,d.x);return o;}
+function label(text,cls,pos,parent,color){const e=document.createElement("div");e.className=cls;e.textContent=text;if(color)e.style.background=color;const o=new CSS2DObject(e);o.position.copy(pos);parent.add(o);return o;}
+
+/* พื้นเมือง */
+mesh(BOX,mat("#d3dfd0"),[48,1.2,38],[0,-.6,0],scene,false);
+mesh(BOX,mat("#b9c4b4"),[48,.8,38],[0,-1.6,0],scene,false);
+const river=[[8,-4],[8,4],[12,10],[10,16],[11.5,22],[17,25],[19,34]].map(p=>V(...p));
+{const c=new THREE.CatmullRomCurve3(river),n=120,pos=[],ix=[];
+ for(let i=0;i<=n;i++){const p=c.getPoint(i/n),t=c.getTangent(i/n);for(const s of[-.75,.75])pos.push(p.x-t.z*s,.02,p.z+t.x*s);if(i<n)ix.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);}
+ const keep=pos;for(let i=2;i<keep.length;i+=3)keep[i]=Math.max(-19,Math.min(19,keep[i]));
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(keep,3));g.setIndex(ix);g.computeVertexNormals();
+ const m=mat("#7fb8d6").clone();m.side=THREE.DoubleSide;m.roughness=.3;const o=new THREE.Mesh(g,m);o.receiveShadow=true;scene.add(o);
+ river.curve=c.getPoints(80);}
+const ROADS="pathum-rangsit rangsit-donmueang donmueang-laksi laksi-chatuchak laksi-ladprao chatuchak-ladprao ladprao-bangkapi bangkapi-minburi ladprao-rama9 rama9-bangkapi rama9-sukhumvit sukhumvit-silom sukhumvit-onnut onnut-bangna bangna-samutprakan silom-thonburi thonburi-bangyai bangyai-chatuchak minburi-bangna chatuchak-silom pathum-bangyai".split(" ").map(s=>s.split("-").map(at));
+ROADS.forEach(([a,b])=>strip(a,b,.34,.04,.03,mat("#fbfcfa")));
+/* ตึก */
+const segD=(p,a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/l)):0;return Math.hypot(p.x-a.x-dx*t,p.z-a.z-dz*t)};
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const B=[],trees=[],keys=Object.keys(PLACES),tall={silom:2.3,sukhumvit:1.8,rama9:1.5,chatuchak:1.3,ladprao:1.2};
+for(let i=0;i<5000&&B.length<620;i++){
+  const near=rnd()<.72,k=keys[rnd()*keys.length|0],c=at(k),an=rnd()*6.283,d=.9+rnd()*2.6;
+  const p=near?new THREE.Vector3(c.x+Math.cos(an)*d,0,c.z+Math.sin(an)*d):new THREE.Vector3((rnd()-.5)*45,0,(rnd()-.5)*35);
+  if(Math.abs(p.x)>23||Math.abs(p.z)>18||river.curve.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<1.3)||ROADS.some(([a,b])=>segD(p,a,b)<.55)||keys.some(q=>at(q).distanceTo(p)<.8))continue;
+  if(!near&&rnd()<.6){trees.push(p);continue;}
+  if(B.some(q=>Math.abs(q.p.x-p.x)<.62&&Math.abs(q.p.z-p.z)<.62))continue;
+  B.push({p,w:.35+rnd()*.25,d:.35+rnd()*.25,h:near?(.35+rnd()*rnd()*1.5)*(tall[k]||1):.25+rnd()*.3,s:1,t:1});
+}
+const city=new THREE.InstancedMesh(BOX,new THREE.MeshStandardMaterial({roughness:.85}),B.length);city.castShadow=city.receiveShadow=true;city.frustumCulled=false;
+const tones=["#ffffff","#f4efe6","#e3e9ee","#d3dde5","#eadfd0"].map(c=>new THREE.Color(c));B.forEach((b,i)=>city.setColorAt(i,tones[rnd()*5|0]));scene.add(city);
+const M=new THREE.Matrix4();
+function placeCity(){B.forEach((b,i)=>{const h=b.h*b.s;M.makeScale(b.w,h,b.d).setPosition(b.p.x,h/2,b.p.z);city.setMatrixAt(i,M);});city.instanceMatrix.needsUpdate=true;}
+placeCity();
+const wood=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.28,1),mat("#8fb58a"),trees.length);trees.forEach((p,i)=>{const s=.6+rnd()*.7;M.makeScale(s,s,s).setPosition(p.x,.2*s,p.z);wood.setMatrixAt(i,M);});wood.castShadow=true;scene.add(wood);
+const names={};keys.forEach(k=>{mesh(CYL,mat("#51616f"),[.2,.08,.2],[at(k).x,.08,at(k).z]);names[k]=label(PLACES[k][0],"pl",at(k).add(new THREE.Vector3(0,.2,.95)),scene);});
+
+/* บ้าน */
+const house=new THREE.Group();mesh(BOX,mat("#ffffff"),[.9,.7,.8],[0,.35,0],house);
+{const r=mesh(new THREE.ConeGeometry(.82,.6,4),mat("#c2362b"),[1,1,1],[0,1,0],house);r.rotation.y=Math.PI/4;}
+mesh(BOX,mat("#7a5238"),[.2,.4,.04],[0,.2,.41],house);scene.add(house);
+/* รถกระบะ หันหน้าไปแกน +x */
+const truck=new THREE.Group(),car=new THREE.Group();truck.add(car);scene.add(truck);car.scale.setScalar(1.15);
+const OR=mat("#e85d17"),DK=mat("#1c2733"),WH=mat("#ffffff");
+mesh(BOX,OR,[2.3,.28,.95],[0,.42,0],car);mesh(BOX,OR,[.55,.24,.95],[.87,.66,0],car);
+mesh(BOX,OR,[.68,.62,.9],[.3,.85,0],car);mesh(BOX,DK,[.7,.3,.78],[.31,.93,0],car);mesh(BOX,DK,[.46,.28,.92],[.3,.93,0],car);
+for(const z of[-.45,.45])mesh(BOX,OR,[1.1,.24,.06],[-.6,.66,z],car);mesh(BOX,OR,[.06,.24,.95],[-1.12,.66,0],car);
+for(const z of[-.3,.3])mesh(BOX,WH,[.05,.12,.18],[1.15,.62,z],car);
+const wheels=[];for(const x of[-.68,.72])for(const z of[-.46,.46]){const w=mesh(CYL,DK,[.24,.16,.24],[x,.24,z],car);w.rotation.x=Math.PI/2;wheels.push(w);}
+const cargo=new THREE.Group();car.add(cargo);
+[[-.85,.78,-.2],[-.85,.78,.2],[-.4,.78,-.2],[-.4,.78,.2],[-.65,1.14,0]].forEach((p,i)=>mesh(BOX,mat(i%2?"#c99a63":"#dbb07c"),[.4,.36,.36],p,cargo));
+const tag=label("","badge",new THREE.Vector3(0,2.7,0),truck);
+
+/* เส้นทางและหมุด */
+let dyn=new THREE.Group(),pins=[],head=0,goal=0,mode="over",tw=null,settle=true;scene.add(dyn);
+function path(a,b,c,dash){
+  const A=at(a),Z=at(b),n=A.distanceTo(Z);if(n<.01)return;
+  if(!dash)return void strip(A,Z,.42,.08,.1,mat(c),dyn);
+  for(let s=0;s<n;s+=.9)strip(A.clone().lerp(Z,s/n),A.clone().lerp(Z,Math.min(1,(s+.5)/n)),.24,.08,.1,mat(c),dyn);
+}
+function sync(v){
+  dyn.traverse(o=>o.isCSS2DObject&&o.element.remove());scene.remove(dyn);dyn=new THREE.Group();scene.add(dyn);pins=[];
+  const {cur,home,job}=v,segs=[[cur.from,cur.to]];
+  if(v.first)path(cur.from,cur.to,"#e85d17");
+  if(job){path(cur.to,job.p,"#6f7d8a",1);path(job.p,job.d,"#0f8a5f");path(job.d,home,"#6f7d8a",1);segs.push([cur.to,job.p],[job.p,job.d],[job.d,home]);
+    label("จุดรับ","badge",at(job.p).setY(1.5),dyn,"#0f8a5f");label("จุดส่ง","badge",at(job.d).setY(1.5),dyn,"#1c2733");
+  }else if(!(v.first&&home===cur.from)){path(cur.to,home,"#6f7d8a",1);segs.push([cur.to,home]);}
+  if(v.corridor!=null){const a=at(cur.to),b=at(home);strip(a,b,1+v.corridor*.7,.03,.06,mat("#2f8fd1",.24),dyn);}
+  v.pins.forEach(j=>{
+    const on=v.on===j.id;if(job&&!on)return;
+    const same=v.pins.filter(q=>q.p===j.p),off=(same.indexOf(j)-(same.length-1)/2)*3,p=at(j.p),g=new THREE.Group();g.position.set(p.x+off,0,p.z);
+    if(!job){mesh(CYL,mat("#0f8a5f"),[.07,1.6,.07],[0,.8,0],g);mesh(new THREE.SphereGeometry(.42,20,14),mat("#0f8a5f"),[1,1,1],[0,1.8,0],g);label(baht(j.fee),"pin",new THREE.Vector3(0,2.75,0),g);
+      const hit=new THREE.Mesh(CYL,new THREE.MeshBasicMaterial({visible:false}));hit.scale.set(.85,3.4,.85);hit.position.y=1.7;hit.userData.id=j.id;g.add(hit);pins.push(hit);}
+    dyn.add(g);
+  });
+  const key=new Set([cur.from,cur.to,home,...(job?[job.p,job.d]:[])]);keys.forEach(k=>names[k].element.classList.toggle("key",key.has(k)));
+  house.position.copy(at(home)).add(new THREE.Vector3(1.1,0,-.3));
+  // ตึกที่ขวางเส้นทางยุบลงเพื่อไม่บังรถ
+  const S2=segs.map(s=>s.map(at));B.forEach(b=>b.t=S2.some(([a,c])=>segD(b.p,a,c)<.85)||house.position.distanceTo(b.p)<.9?.03:1);settle=true;
+  cargo.visible=v.loaded;tag.element.textContent=v.loaded?"มีสินค้า":"รถเปล่า";tag.element.style.background=v.loaded?"#0f8a5f":"#c2362b";
+}
+function setTruck(x,z){const p=V(x,z,.12),d=p.clone().sub(truck.position);d.y=0;if(d.length()>.0005&&d.length()<4){goal=-Math.atan2(d.z,d.x);wheels.forEach(w=>w.rotation.y-=d.length()/.24);}truck.position.copy(p);}
+/* กล้อง */
+const narrow=()=>innerWidth<=820;
+function view(m){
+  mode=m;const f=narrow()?1.25:1;
+  tw=m==="follow"?{follow:1,t:0}:{t:0,a:camera.position.clone(),b:ctl.target.clone(),
+    p:m==="top"?new THREE.Vector3(0,62*f,.1):new THREE.Vector3(-13*f,45*f,46*f),q:new THREE.Vector3(0,0,m==="top"?0:1)};
+}
+ctl.addEventListener("start",()=>{if(tw&&!tw.follow)tw=null;});
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+function pick(e){const r=host.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(mp,camera);const h=ray.intersectObjects(pins)[0];return h?h.object.userData.id:null;}
+L.domElement.addEventListener("pointermove",e=>{if(e.buttons||!pins.length)return;const id=pick(e);L.domElement.classList.toggle("pick",id!=null);if(id!=null||!S.sel)window.pinHover(id);});
+L.domElement.addEventListener("pointerdown",e=>down=[e.clientX,e.clientY]);
+addEventListener("pointerup",e=>{if(down&&host.contains(e.target)&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const id=pick(e);if(id!=null)openJob(id);}down=null;});
+// ชี้หมุด: เน้นการ์ดงานโดยไม่ซ่อนหมุดอื่น
+window.pinHover=id=>{document.querySelectorAll(".job").forEach(e=>e.classList.toggle("on",+e.dataset.job===id));pins.forEach(p=>{const on=p.userData.id===id;p.parent.scale.setScalar(on?1.25:1);p.parent.children.find(c=>c.isCSS2DObject).element.classList.toggle("on",on);});};
+function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h);L.setSize(w,h);camera.aspect=w/h;if(narrow())camera.clearViewOffset();else camera.setViewOffset(w,h,-195,45,w,h);camera.updateProjectionMatrix();}
+new ResizeObserver(size).observe(host);size();
+
+window.scene3d={sync,truck:setTruck,view};
+setTruck(...xy("bangna"));camera.position.set(-30,52,58);
+window.dispatchEvent(new Event("resize"));document.getElementById("no3d").hidden=true;
+window.sync();view("over");
+const off=new THREE.Vector3();
+R.setAnimationLoop(()=>{
+  let d=goal-head;d=Math.atan2(Math.sin(d),Math.cos(d));head+=d*.14;car.rotation.y=head;
+  if(settle){settle=false;B.forEach(b=>{if(Math.abs(b.t-b.s)>.004){b.s+=(b.t-b.s)*.12;settle=true;}else b.s=b.t;});placeCity();}
+  if(mode==="follow"){off.copy(camera.position).sub(ctl.target);if(tw){tw.t+=.012;off.lerp(new THREE.Vector3(-8,10,13),.06);if(tw.t>=1)tw=null;}ctl.target.lerp(truck.position,.12);camera.position.copy(ctl.target).add(off);}
+  else if(tw){tw.t=Math.min(1,tw.t+.018);const e=1-Math.pow(1-tw.t,3);camera.position.lerpVectors(tw.a,tw.p,e);ctl.target.lerpVectors(tw.b,tw.q,e);if(tw.t===1)tw=null;}
+  ctl.update();R.render(scene,camera);L.render(scene,camera);
+});
+</script>
+</body>
+</html>
